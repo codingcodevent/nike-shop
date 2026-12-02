@@ -1,0 +1,24 @@
+# Environment secrets (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# SQLite local database files
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db

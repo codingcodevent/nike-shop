@@ -99,6 +99,7 @@ class MockTelegramSession(BaseSession):
 def test_settings() -> Settings:
     """Return isolated Settings using in-memory SQLite and test channel."""
     return Settings(
+        _env_file=None,
         BOT_TOKEN="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
         WEBAPP_URL="https://store.example.com",
         STORE_NAME="ATLETE TREND",

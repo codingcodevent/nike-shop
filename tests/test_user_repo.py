@@ -68,11 +68,13 @@ def test_settings_validation_and_multi_channels() -> None:
     """Verify HTTPS validation for WEBAPP_URL and JSON multi-channel parsing."""
     with pytest.raises(ValidationError):
         Settings(
+            _env_file=None,
             BOT_TOKEN="123:ABC",
             WEBAPP_URL="http://localhost:3000",
         )
 
     settings = Settings(
+        _env_file=None,
         BOT_TOKEN="123:ABC",
         WEBAPP_URL="https://shop.example.com",
         REQUIRED_CHANNELS_JSON=(
