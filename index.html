@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#ffffff" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141414'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-weight='700' font-size='28' fill='%23ffffff'%3EAT%3C/text%3E%3C/svg%3E"
+  />
+  <title>ATLETE TREND — Sneaker Store</title>
+
+  <!-- Telegram Mini App SDK (must load before app scripts) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Fonts: Playfair Display for AT monogram + Plus Jakarta Sans for clean UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Mobile-only app container (full screen on phones, centered phone viewport on desktop preview) -->
+  <div id="app" class="app-shell">
+
+    <!-- ==================== 1. ONBOARDING / SPLASH SCREEN ==================== -->
+    <section id="view-onboarding" class="view view-onboarding" aria-label="Welcome">
+      <div class="onboarding-media">
+        <img
+          src="./assets/images/hero-sneaker.jpg"
+          alt="Atlete Trend Featured Sneaker"
+          class="onboarding-bg-img"
+        />
+        <div class="onboarding-scrim"></div>
+      </div>
+
+      <div class="onboarding-inner">
+        <div class="onboarding-topbar">
+          <span class="onboarding-spacer"></span>
+          <div class="brand-lockup brand-lockup--light">
+            <span class="brand-monogram">AT</span>
+            <span class="brand-name">ATLETE TREND</span>
+          </div>
+          <button type="button" id="btn-skip-onboarding" class="pill-skip-btn" data-i18n="skip">
+            SKIP
+          </button>
+        </div>
+
+        <div class="onboarding-footer">
+          <div class="onboarding-slides" id="onboarding-slides">
+            <div class="onboarding-copy">
+              <h1 class="onboarding-title" id="onboarding-title">
+                More<br />Than Sneakers.<br />A Lifestyle.
+              </h1>
+              <p class="onboarding-subtitle" id="onboarding-subtitle">
+                Original brands. New trends.<br />Your next favorite pair.
+              </p>
+            </div>
+          </div>
+
+          <button type="button" id="btn-explore-now" class="onboarding-cta-btn">
+            <span data-i18n="exploreNow">Explore Now</span>
+            <span class="arrow-icon" aria-hidden="true">→</span>
+          </button>
+
+          <div class="onboarding-dots" role="tablist" aria-label="Onboarding slides">
+            <button type="button" class="dot active" data-slide="0" aria-label="Slide 1"></button>
+            <button type="button" class="dot" data-slide="1" aria-label="Slide 2"></button>
+            <button type="button" class="dot" data-slide="2" aria-label="Slide 3"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MAIN APP SHELL (HEADER + VIEWS + BOTTOM NAV) ==================== -->
+    <div id="main-shell" class="main-shell hidden">
+
+      <!-- SCROLL EDGE FADE MASKS (Apple Liquid Glass Content Underlap Protection) -->
+      <div class="scroll-edge-top" aria-hidden="true"></div>
+
+      <!-- TOP HEADER (Contextual Floating Controls) -->
+      <header id="app-header" class="app-header"></header>
+
+      <!-- SCROLLABLE VIEWPORT -->
+      <main id="view-container" class="view-container">
+
+        <!-- 2. HOME VIEW -->
+        <section id="view-home" class="view-panel active" aria-label="Home">
+          <!-- Search Row -->
+          <div class="search-row">
+            <label class="search-box" aria-label="Search sneakers">
+              <svg class="icon-sm search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="7.5" />
+                <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+              </svg>
+              <input
+                type="search"
+                id="home-search-input"
+                class="search-input"
+                placeholder="Search for sneakers, brands..."
+                data-i18n-placeholder="searchPlaceholder"
+                autocomplete="off"
+              />
+              <button type="button" id="btn-clear-search" class="clear-search hidden" aria-label="Clear search">
+                ✕
+              </button>
+            </label>
+            <button type="button" id="btn-open-filter" class="filter-square-btn" aria-label="Filter catalog">
+              <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M4 7h16M7 12h10M10 17h4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Hero Promo Banner -->
+          <div class="hero-banner" id="home-hero-banner">
+            <div class="hero-banner-content">
+              <h2 class="hero-banner-title" data-i18n="heroTitle">New Season<br />New Energy</h2>
+              <p class="hero-banner-desc" data-i18n="heroDesc">Discover the latest sneaker collection.</p>
+              <button type="button" id="btn-hero-shop" class="hero-banner-cta">
+                <span data-i18n="shopNow">Shop Now</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+            <img
+              src="./assets/images/sneaker-nb530.jpg"
+              alt="New Balance 530"
+              class="hero-banner-shoe"
+            />
+          </div>
+
+          <!-- Brand Filter Pills -->
+          <div class="brand-strip" id="brand-strip" role="tablist" aria-label="Filter by brand">
+            <!-- Rendered dynamically by app.js -->
+          </div>
+
+          <!-- Section Header: Trending Now / Search Results -->
+          <div class="section-header">
+            <h3 class="section-title" id="home-section-title" data-i18n="trendingNow">Trending Now</h3>
+            <button type="button" id="btn-see-all" class="section-link" data-i18n="seeAll">See All</button>
+          </div>
+
+          <!-- Product Grid -->
+          <div id="home-product-grid" class="product-grid"></div>
+        </section>
+
+        <!-- 3. SHOP / CATEGORIES VIEW -->
+        <section id="view-shop" class="view-panel" aria-label="Categories">
+          <div id="shop-categories-mode">
+            <div id="categories-grid" class="categories-grid"></div>
+          </div>
+          <div id="shop-catalog-mode" class="hidden">
+            <div class="catalog-filter-bar" id="catalog-filter-bar"></div>
+            <div id="catalog-product-grid" class="product-grid"></div>
+          </div>
+        </section>
+
+        <!-- 4. PRODUCT DETAIL VIEW -->
+        <section id="view-product" class="view-panel view-product" aria-label="Product details">
+          <div id="product-detail-content"></div>
+        </section>
+
+        <!-- 5. FAVORITES VIEW -->
+        <section id="view-favorites" class="view-panel" aria-label="Favorites">
+          <div id="favorites-grid" class="product-grid"></div>
+          <div id="favorites-empty" class="empty-state hidden"></div>
+        </section>
+
+        <!-- 6. CART VIEW -->
+        <section id="view-cart" class="view-panel" aria-label="Your Cart">
+          <div id="cart-items-list" class="cart-list"></div>
+          <div id="cart-summary-card" class="order-summary-card hidden"></div>
+          <div id="cart-empty" class="empty-state hidden"></div>
+        </section>
+
+        <!-- 7. PROFILE & TELEGRAM INFO VIEW -->
+        <section id="view-profile" class="view-panel" aria-label="Profile">
+          <div id="profile-content"></div>
+        </section>
+
+        <!-- 8. ABOUT STORE VIEW ("More Than a Store.") -->
+        <section id="view-about" class="view-panel view-about" aria-label="About Store">
+          <div id="about-content"></div>
+        </section>
+
+        <!-- 9. CONTACT & LOCATION VIEW -->
+        <section id="view-contact" class="view-panel" aria-label="Contact Us">
+          <div id="contact-content"></div>
+        </section>
+
+      </main>
+
+      <div class="scroll-edge-bottom" aria-hidden="true"></div>
+
+      <!-- FLOATING LIQUID GLASS CAPSULE BOTTOM NAVIGATION BAR -->
+      <nav id="bottom-nav" class="bottom-nav" aria-label="Main navigation">
+        <span id="nav-active-pill" class="nav-active-pill" aria-hidden="true"></span>
+        <button type="button" class="nav-tab active" data-tab="home">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z" stroke-linejoin="round" />
+          </svg>
+          <span class="nav-label" data-i18n="navHome">Home</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-tab="shop">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path d="M6 8h12l1 12H5L6 8Z" stroke-linejoin="round" />
+            <path d="M9 8V6a3 3 0 0 1 6 0v2" stroke-linecap="round" />
+          </svg>
+          <span class="nav-label" data-i18n="navShop">Shop</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-tab="favorites">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path d="M12 20.4s-7-4.6-9.2-8.7C1.1 8.5 2.7 4.8 6.3 4.2c2-.3 4 .6 5.7 2.4 1.7-1.8 3.7-2.7 5.7-2.4 3.6.6 5.2 4.3 3.5 7.5-2.2 4.1-9.2 8.7-9.2 8.7Z" stroke-linejoin="round" />
+          </svg>
+          <span class="nav-label" data-i18n="navFavorites">Favorites</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-tab="cart">
+          <span class="nav-icon-wrap">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="9" cy="20" r="1.4" />
+              <circle cx="17.5" cy="20" r="1.4" />
+              <path d="M2.5 3.5h3l2.1 10.7a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2l1.3-6.7H6.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span id="cart-badge" class="nav-badge hidden">0</span>
+          </span>
+          <span class="nav-label" data-i18n="navCart">Cart</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-tab="profile">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" stroke-linecap="round" />
+          </svg>
+          <span class="nav-label" data-i18n="navProfile">Profile</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== MODAL / BOTTOM SHEET LAYER ==================== -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
+      <div id="modal-sheet" class="modal-sheet" role="dialog" aria-modal="true">
+        <div class="modal-handle"></div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- TOAST FEEDBACK -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  </div>
+
+  <script src="./js/data.js"></script>
+  <script src="./js/telegram.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
