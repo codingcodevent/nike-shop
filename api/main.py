@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from aiogram import Bot
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -63,6 +64,16 @@ def create_app(
         version="1.0.0",
         lifespan=lifespan,
     )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     app.state.settings = resolved_settings
     app.state.session_factory = session_factory
     app.state.bot = bot
@@ -81,19 +92,30 @@ def create_app(
     upload_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/uploads", StaticFiles(directory=str(upload_dir)), name="uploads")
 
-    for folder in ("css", "js", "assets"):
-        dir_path = PROJECT_ROOT / folder
-        if dir_path.exists():
-            app.mount(f"/{folder}", StaticFiles(directory=str(dir_path)), name=folder)
+    assets_dir = PROJECT_ROOT / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    frontend_dist = PROJECT_ROOT / "frontend" / "dist"
+    bundle_dir = frontend_dist / "bundle"
+    if bundle_dir.exists():
+        app.mount("/bundle", StaticFiles(directory=str(bundle_dir)), name="bundle")
+
+    spa_index = frontend_dist / "index.html"
 
     @app.get("/", include_in_schema=False)
-    async def serve_storefront() -> FileResponse:
-        return FileResponse(PROJECT_ROOT / "index.html")
+    async def serve_spa_root() -> FileResponse:
+        if spa_index.exists():
+            return FileResponse(spa_index)
+        raise HTTPException(status_code=404, detail="Frontend build not found")
 
-    @app.get("/admin", include_in_schema=False)
-    @app.get("/admin/", include_in_schema=False)
-    async def serve_admin_panel() -> FileResponse:
-        return FileResponse(PROJECT_ROOT / "admin.html")
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa_routes(full_path: str) -> FileResponse:
+        if full_path.startswith(("api/", "api", "uploads/", "assets/", "bundle/")):
+            raise HTTPException(status_code=404, detail="Not found")
+        if spa_index.exists():
+            return FileResponse(spa_index)
+        raise HTTPException(status_code=404, detail="Frontend build not found")
 
     return app
 
