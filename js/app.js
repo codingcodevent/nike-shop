@@ -41,7 +41,17 @@
     },
     cart: loadOrSeed(STORAGE_KEYS.CART, DEFAULT_CART),
     favorites: loadOrSeed(STORAGE_KEYS.FAVS, DEFAULT_FAVS),
-    orders: loadOrSeed(STORAGE_KEYS.ORDERS, [])
+    orders: loadOrSeed(STORAGE_KEYS.ORDERS, []),
+    storeSettings: {
+      store_name: "ATLETE TREND",
+      currency: "EUR",
+      currency_symbol: "€",
+      delivery_fee: 0,
+      free_delivery_threshold: 0
+    },
+    viewerRole: "customer",
+    appliedPromo: null,
+    myOrdersLoaded: false
   };
 
   const els = {
@@ -184,11 +194,22 @@
   }
 
   function formatEuro(amount) {
-    return `€${Number(amount).toFixed(2)}`;
+    const val = Number(amount || 0);
+    const currency = (state.storeSettings && state.storeSettings.currency) || "EUR";
+    const sym = (state.storeSettings && state.storeSettings.currency_symbol) || "€";
+    if (currency === "UZS") {
+      return `${Math.round(val).toLocaleString("ru-RU")} ${sym}`;
+    }
+    return `${sym}${val.toFixed(2)}`;
+  }
+
+  function findProductExact(id) {
+    if (id === undefined || id === null) return null;
+    return DATA.products.find((p) => String(p.id) === String(id) || p.slug === String(id)) || null;
   }
 
   function getProductById(id) {
-    return DATA.products.find((p) => p.id === id) || DATA.products[0];
+    return findProductExact(id) || DATA.products[0];
   }
 
   function getCartCount() {
@@ -197,9 +218,142 @@
 
   function getCartTotal() {
     return state.cart.reduce((sum, item) => {
-      const product = getProductById(item.productId);
+      const product = findProductExact(item.productId);
       return sum + (product ? product.price * item.qty : 0);
     }, 0);
+  }
+
+  function getCartPromoDiscount(subtotal) {
+    if (!state.appliedPromo || !state.appliedPromo.valid) return 0;
+    const p = state.appliedPromo;
+    if (p.discount_type === "percent") {
+      return Math.min(subtotal, Number(((subtotal * p.discount_value) / 100).toFixed(2)));
+    }
+    return Math.min(subtotal, Number(p.discount_amount || p.discount_value || 0));
+  }
+
+  function getCartDeliveryFee(afterDiscount, method = "courier") {
+    if (method !== "courier") return 0;
+    const fee = Number((state.storeSettings && state.storeSettings.delivery_fee) || 0);
+    const threshold = Number((state.storeSettings && state.storeSettings.free_delivery_threshold) || 0);
+    if (fee <= 0) return 0;
+    if (threshold > 0 && afterDiscount >= threshold) return 0;
+    return fee;
+  }
+
+  function getCartFinalTotal(method = "courier") {
+    const subtotal = getCartTotal();
+    const discount = getCartPromoDiscount(subtotal);
+    const after = Math.max(0, subtotal - discount);
+    return Number((after + getCartDeliveryFee(after, method)).toFixed(2));
+  }
+
+  function apiHeaders(extra = {}) {
+    const headers = { ...extra };
+    const initData = TG.getInitData();
+    if (initData) {
+      headers["X-Telegram-Init-Data"] = initData;
+    }
+    return headers;
+  }
+
+  function trackStoreEvent(productId, eventType) {
+    if (!productId) return;
+    fetch("/api/store/events", {
+      method: "POST",
+      headers: apiHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ product_id: productId, event_type: eventType })
+    }).catch(() => {});
+  }
+
+  async function loadStoreCatalogFromApi() {
+    try {
+      const res = await fetch("/api/store/bootstrap", { headers: apiHeaders() });
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (Array.isArray(payload.brands) && payload.brands.length > 0) {
+        DATA.brands = payload.brands.map((b) => {
+          if (b.icon_svg) {
+            DATA.brandIcons[b.slug] = b.icon_svg;
+          }
+          return { id: b.slug, label: { en: b.name, uz: b.name } };
+        });
+      }
+      if (Array.isArray(payload.categories) && payload.categories.length > 0) {
+        DATA.categories = payload.categories.map((c) => ({
+          id: c.slug,
+          title: c.title,
+          subtitle: c.subtitle,
+          image: c.image || "./assets/images/sneaker-af1-bone.jpg"
+        }));
+      }
+      if (Array.isArray(payload.products)) {
+        DATA.products = payload.products;
+        // Remove stale cart/favorite items pointing to archived/deleted products
+        const validCart = state.cart.filter((item) => Boolean(findProductExact(item.productId)));
+        if (validCart.length !== state.cart.length) {
+          state.cart = validCart;
+          saveState(STORAGE_KEYS.CART, state.cart);
+        }
+      }
+      if (payload.settings) {
+        state.storeSettings = payload.settings;
+      }
+      if (payload.viewer_role) {
+        state.viewerRole = payload.viewer_role;
+      }
+      updateCartBadge();
+      if (!els.mainShell.classList.contains("hidden")) {
+        renderCurrentView();
+        syncTelegramChrome();
+      }
+    } catch (_) {
+      // Fallback gracefully to bundled js/data.js if offline
+    }
+  }
+
+  async function applyPromoCode(code) {
+    const clean = String(code || "").trim().toUpperCase();
+    if (!clean) return;
+    const subtotal = getCartTotal();
+    try {
+      const res = await fetch("/api/store/promo/validate", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ code: clean, subtotal })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        state.appliedPromo = null;
+        showToast(data.message || data.detail || "Promo kod yaroqsiz");
+        renderCart();
+        syncTelegramChrome();
+        return;
+      }
+      state.appliedPromo = data;
+      TG.hapticSuccess();
+      showToast(data.message);
+      renderCart();
+      syncTelegramChrome();
+    } catch (_) {
+      showToast("Promo kodni tekshirib bo'lmadi");
+    }
+  }
+
+  async function loadMyOrders() {
+    if (!TG.getInitData()) return;
+    try {
+      const res = await fetch("/api/store/orders/my", { headers: apiHeaders() });
+      if (!res.ok) return;
+      const list = await res.json();
+      state.orders = list;
+      state.myOrdersLoaded = true;
+      if (state.view === "profile") {
+        renderProfile();
+      }
+    } catch (_) {
+      // Ignore network errors
+    }
   }
 
   function showToast(message) {
@@ -333,7 +487,7 @@
     if (state.view === "cart" && state.cart.length > 0) {
       TG.setMainButton({
         visible: true,
-        text: `${t("tgMainBtnCheckout")} • ${formatEuro(getCartTotal())}`,
+        text: `${t("tgMainBtnCheckout")} • ${formatEuro(getCartFinalTotal())}`,
         onClick: () => openCheckoutModal()
       });
     } else if (state.view === "product") {
@@ -393,7 +547,7 @@
 
     if (state.view === "product") {
       const p = getProductById(state.detail.productId);
-      const isFav = state.favorites.includes(p.id);
+      const isFav = state.favorites.some((fid) => String(fid) === String(p.id) || String(fid) === String(p.slug));
       els.appHeader.className = "app-header";
       els.appHeader.innerHTML = `
         <div class="header-left">${backIconBtnHtml()}</div>
@@ -468,13 +622,13 @@
      Shared Product Card Renderer (No duplication across Home / Shop / Favs)
      -------------------------------------------------------------------------- */
   function renderProductCardHtml(product) {
-    const isFav = state.favorites.includes(product.id);
-    const primaryImg = product.colors[0].image;
+    const isFav = state.favorites.some((fid) => String(fid) === String(product.id) || String(fid) === String(product.slug));
+    const primaryImg = (product.colors && product.colors[0] && product.colors[0].image) || product.primaryImage;
     const oldPriceHtml = product.originalPrice
       ? `<span class="product-card-oldprice">${formatEuro(product.originalPrice)}</span>`
       : "";
     const saleBadgeHtml = product.originalPrice
-      ? `<span class="product-badge-sale">SALE</span>`
+      ? `<span class="product-badge-sale">${product.discountPercent ? `-${product.discountPercent}%` : "SALE"}</span>`
       : "";
 
     return `
@@ -630,6 +784,8 @@
   function openProductDetail(productId) {
     TG.haptic("light");
     const product = getProductById(productId);
+    if (!product) return;
+    trackStoreEvent(product.id, "view");
     state.detail = {
       productId: product.id,
       colorIndex: 0,
@@ -703,11 +859,15 @@
       <h2 class="detail-title">${escapeHtml(p.name)}</h2>
 
       <div class="detail-price-rating">
-        <span class="detail-price">${formatEuro(p.price)}</span>
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+          <span class="detail-price">${formatEuro(p.price)}</span>
+          ${p.originalPrice ? `<span class="product-card-oldprice" style="font-size:14px;">${formatEuro(p.originalPrice)}</span>` : ""}
+          ${p.discountPercent ? `<span class="product-badge-sale" style="position:static;">-${p.discountPercent}%</span>` : ""}
+        </div>
         <span class="detail-rating">
           <span class="stars">★★★★★</span>
-          <span>${p.rating.toFixed(1)}</span>
-          <span class="detail-rating-count">(${p.reviews})</span>
+          <span>${Number(p.rating || 4.8).toFixed(1)}</span>
+          <span class="detail-rating-count">(${p.reviews || 0})</span>
         </span>
       </div>
 
@@ -751,7 +911,7 @@
   function addDetailProductToCart() {
     const { productId, colorIndex, size, qty } = state.detail;
     const existing = state.cart.find(
-      (item) => item.productId === productId && item.colorIndex === colorIndex && item.size === size
+      (item) => String(item.productId) === String(productId) && item.colorIndex === colorIndex && item.size === size
     );
 
     if (existing) {
@@ -762,6 +922,7 @@
 
     saveState(STORAGE_KEYS.CART, state.cart);
     updateCartBadge();
+    trackStoreEvent(productId, "cart_add");
     TG.hapticSuccess();
     showToast(t("addedToCart"));
     syncTelegramChrome();
@@ -772,9 +933,11 @@
      -------------------------------------------------------------------------- */
   function toggleFavorite(productId) {
     TG.haptic("light");
-    const idx = state.favorites.indexOf(productId);
+    const prod = findProductExact(productId);
+    const targetId = prod ? prod.id : productId;
+    const idx = state.favorites.findIndex((fid) => String(fid) === String(targetId) || (prod && String(fid) === String(prod.slug)));
     if (idx === -1) {
-      state.favorites.push(productId);
+      state.favorites.push(targetId);
     } else {
       state.favorites.splice(idx, 1);
     }
@@ -784,7 +947,7 @@
 
   function renderFavorites() {
     const favProducts = state.favorites
-      .map((id) => DATA.products.find((p) => p.id === id))
+      .map((id) => findProductExact(id))
       .filter(Boolean);
 
     if (favProducts.length === 0) {
@@ -903,21 +1066,48 @@
       })
       .join("");
 
-    const total = getCartTotal();
+    const subtotal = getCartTotal();
+    const promoDiscount = getCartPromoDiscount(subtotal);
+    const afterDiscount = Math.max(0, subtotal - promoDiscount);
+    const deliveryFee = getCartDeliveryFee(afterDiscount, "courier");
+    const finalTotal = Number((afterDiscount + deliveryFee).toFixed(2));
+    const promoHtml = state.appliedPromo && state.appliedPromo.valid
+      ? `
+        <div class="promo-applied-pill">
+          <span>🎟 ${escapeHtml(state.appliedPromo.code)} • -${formatEuro(promoDiscount)}</span>
+          <button type="button" class="promo-remove-btn" data-action="remove-promo">${escapeHtml(t("removePromo"))}</button>
+        </div>
+      `
+      : `
+        <div class="promo-box">
+          <input id="cart-promo-input" type="text" class="promo-input" placeholder="${escapeHtml(t("promoPlaceholder"))}" autocomplete="off" />
+          <button type="button" class="promo-apply-btn" data-action="apply-promo">${escapeHtml(t("applyPromo"))}</button>
+        </div>
+      `;
+
     els.cartSummaryCard.innerHTML = `
       <h3 class="summary-heading">${escapeHtml(t("orderSummary"))}</h3>
+      ${promoHtml}
       <div class="summary-row">
         <span>${escapeHtml(t("subtotal"))}</span>
-        <strong>${formatEuro(total)}</strong>
+        <strong>${formatEuro(subtotal)}</strong>
       </div>
+      ${
+        promoDiscount > 0
+          ? `<div class="summary-row summary-discount">
+              <span>${escapeHtml(t("promoDiscount"))}</span>
+              <strong>-${formatEuro(promoDiscount)}</strong>
+            </div>`
+          : ""
+      }
       <div class="summary-row">
         <span>${escapeHtml(t("shipping"))}</span>
-        <strong>${escapeHtml(t("free"))}</strong>
+        <strong>${deliveryFee > 0 ? formatEuro(deliveryFee) : escapeHtml(t("free"))}</strong>
       </div>
       <div class="summary-divider"></div>
       <div class="summary-total">
         <span>${escapeHtml(t("total"))}</span>
-        <span>${formatEuro(total)}</span>
+        <span>${formatEuro(finalTotal)}</span>
       </div>
       <button type="button" class="checkout-btn" data-action="open-checkout">
         <span>${escapeHtml(t("checkout"))}</span>
@@ -942,7 +1132,50 @@
       ? `Telegram ID: ${user.id}`
       : t("browserPreviewMode");
 
+    if (!state.myOrdersLoaded && TG.getInitData()) {
+      state.myOrdersLoaded = true;
+      loadMyOrders();
+    }
+
+    const staffCardHtml =
+      state.viewerRole === "admin" || state.viewerRole === "moderator"
+        ? `
+          <a href="/admin" class="admin-entry-card">
+            <div>
+              <p class="admin-entry-title">${escapeHtml(t("openAdminPanel"))}</p>
+              <p class="admin-entry-sub">${escapeHtml(t("openAdminPanelSub"))}</p>
+            </div>
+            <span class="admin-entry-badge">${escapeHtml(state.viewerRole)}</span>
+          </a>
+        `
+        : "";
+
+    const ordersHtml =
+      state.orders && state.orders.length > 0
+        ? state.orders
+            .slice(0, 5)
+            .map((o) => {
+              const num = o.order_number || `#${(o.date || "").slice(0, 10)}`;
+              const amt = o.total_amount !== undefined ? o.total_amount : o.total;
+              const st = o.status || "new";
+              return `
+                <div class="order-mini-card">
+                  <div>
+                    <div class="order-mini-num">${escapeHtml(num)}</div>
+                    <div class="order-mini-meta">${escapeHtml((o.items || []).length)} ta mahsulot</div>
+                  </div>
+                  <div class="order-mini-right">
+                    <div class="order-mini-num">${formatEuro(amt || 0)}</div>
+                    <span class="order-mini-status">${escapeHtml(st)}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")
+        : `<p class="menu-row-sub" style="padding: 4px 6px;">${escapeHtml(t("noOrdersYet"))}</p>`;
+
     els.profileContent.innerHTML = `
+      ${staffCardHtml}
       <div class="profile-card">
         <div class="profile-avatar">
           ${user.photo_url ? `<img src="${escapeHtml(user.photo_url)}" alt="${escapeHtml(fullName)}" />` : escapeHtml(initials)}
@@ -1037,6 +1270,11 @@
           </div>
           <span>›</span>
         </button>
+      </div>
+
+      <div class="orders-history-section">
+        <h4 class="orders-history-heading">${escapeHtml(t("myOrders"))}</h4>
+        ${ordersHtml}
       </div>
     `;
   }
@@ -1265,7 +1503,7 @@
     TG.haptic("light");
     const user = TG.getUser();
     const defaultName = user.isReal ? `${user.first_name}${user.last_name ? " " + user.last_name : ""}` : "";
-    const total = getCartTotal();
+    const total = getCartFinalTotal("courier");
 
     openModal(`
       <div class="modal-header">
@@ -1297,7 +1535,7 @@
           <textarea id="co-note" name="note" class="form-textarea" placeholder="${escapeHtml(t("notePlaceholder"))}"></textarea>
         </div>
 
-        <button type="submit" class="checkout-btn">
+        <button type="submit" id="checkout-submit-btn" class="checkout-btn">
           <span>${escapeHtml(t("sendToBot"))} • ${formatEuro(total)}</span>
         </button>
       </form>
@@ -1307,72 +1545,106 @@
     form.addEventListener("submit", handleCheckoutSubmit);
   }
 
-  function handleCheckoutSubmit(event) {
+  async function handleCheckoutSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.target);
-    const user = TG.getUser();
+    const submitBtn = document.getElementById("checkout-submit-btn");
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = t("submittingOrder");
+    }
 
     const items = state.cart.map((item) => {
       const p = getProductById(item.productId);
-      const color = p.colors[item.colorIndex] || p.colors[0];
+      const color = (p.colors && p.colors[item.colorIndex]) || (p.colors && p.colors[0]) || { name: "Default" };
       return {
-        id: p.id,
-        name: p.name,
+        product_id: typeof p.id === "number" ? p.id : null,
+        slug: p.slug || String(p.id),
         color: color.name,
         size: item.size,
-        qty: item.qty,
-        price: p.price
+        qty: item.qty
       };
     });
 
-    const payload = {
-      action: "order",
-      store: "ATLETE TREND",
-      currency: "EUR",
-      total: Number(getCartTotal().toFixed(2)),
-      user: {
-        id: user.id,
-        first_name: user.first_name,
-        username: user.username
-      },
-      customer: {
-        name: String(formData.get("name") || "").trim(),
-        phone: String(formData.get("phone") || "").trim(),
-        address: String(formData.get("address") || "").trim(),
-        delivery: String(formData.get("delivery") || "courier"),
-        note: String(formData.get("note") || "").trim()
-      },
+    const deliveryMethod = String(formData.get("delivery") || "courier");
+    const apiBody = {
+      customer_name: String(formData.get("name") || "").trim(),
+      customer_phone: String(formData.get("phone") || "").trim(),
+      customer_address: String(formData.get("address") || "").trim(),
+      delivery_method: deliveryMethod,
+      note: String(formData.get("note") || "").trim() || null,
+      promo_code: state.appliedPromo && state.appliedPromo.valid ? state.appliedPromo.code : null,
       items
     };
 
-    TG.hapticSuccess();
-    state.orders.unshift({ ...payload, date: new Date().toISOString() });
-    saveState(STORAGE_KEYS.ORDERS, state.orders.slice(0, 10));
+    try {
+      const res = await fetch("/api/store/orders", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(apiBody)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = `${t("sendToBot")} • ${formatEuro(getCartFinalTotal(deliveryMethod))}`;
+        }
+        showToast(data.detail || "Buyurtma yuborishda xatolik");
+        return;
+      }
 
-    const result = TG.sendOrderData(payload);
+      TG.hapticSuccess();
+      state.orders.unshift(data);
+      saveState(STORAGE_KEYS.ORDERS, state.orders.slice(0, 10));
+      state.appliedPromo = null;
+      clearCart();
 
-    // Clear cart after order submission
-    clearCart();
-
-    if (result.sentViaTelegram) {
-      // Telegram automatically delivers web_app_data and closes Mini App
+      openModal(`
+        <div class="modal-header">
+          <h3 class="modal-title">${escapeHtml(t("orderConfirmedTitle"))}</h3>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+        </div>
+        <p style="margin: 0 0 12px; font-size: 13.5px; color: var(--hint-color);">
+          ${escapeHtml(t("orderConfirmedSub"))}
+        </p>
+        <div class="menu-group" style="margin-bottom: 14px;">
+          <div class="menu-row">
+            <span class="menu-row-title">${escapeHtml(t("orderNumberLabel"))}</span>
+            <strong>${escapeHtml(data.order_number)}</strong>
+          </div>
+          <div class="menu-row">
+            <span class="menu-row-title">${escapeHtml(t("total"))}</span>
+            <strong>${formatEuro(data.total_amount)}</strong>
+          </div>
+        </div>
+        <button type="button" class="checkout-btn" data-action="close-modal">${escapeHtml(t("done"))}</button>
+      `);
       return;
-    }
-
-    // Fallback preview (when opened in standard browser or Inline button mode)
-    openModal(`
-      <div class="modal-header">
-        <h3 class="modal-title">${escapeHtml(t("orderSentTitle"))}</h3>
-        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
-      </div>
-      <p style="margin: 0 0 10px; font-size: 13px; color: var(--hint-color);">
-        ${escapeHtml(t("orderSentNote"))}
-      </p>
-      <pre class="payload-preview">${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
-      <div style="display: flex; gap: 10px; margin-top: 14px;">
+    } catch (_) {
+      // Fallback when opened completely statically outside FastAPI server
+      const user = TG.getUser();
+      const payload = {
+        action: "order",
+        store: "ATLETE TREND",
+        currency: state.storeSettings.currency || "EUR",
+        total: getCartFinalTotal(deliveryMethod),
+        user: { id: user.id, first_name: user.first_name, username: user.username },
+        customer: apiBody,
+        items
+      };
+      TG.hapticSuccess();
+      const result = TG.sendOrderData(payload);
+      clearCart();
+      if (result.sentViaTelegram) return;
+      openModal(`
+        <div class="modal-header">
+          <h3 class="modal-title">${escapeHtml(t("orderSentTitle"))}</h3>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+        </div>
+        <pre class="payload-preview">${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
         <button type="button" class="primary-cta-btn" data-action="close-modal">${escapeHtml(t("done"))}</button>
-      </div>
-    `);
+      `);
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -1497,7 +1769,20 @@
         if (action === "open-size-guide") return openSizeGuideModal();
         if (action === "close-modal") return closeModal();
         if (action === "open-checkout") return openCheckoutModal();
-        if (action === "clear-cart") return clearCart();
+        if (action === "apply-promo") {
+          const input = document.getElementById("cart-promo-input");
+          return applyPromoCode(input ? input.value : "");
+        }
+        if (action === "remove-promo") {
+          state.appliedPromo = null;
+          renderCart();
+          syncTelegramChrome();
+          return;
+        }
+        if (action === "clear-cart") {
+          state.appliedPromo = null;
+          return clearCart();
+        }
         if (action === "add-to-cart") return addDetailProductToCart();
         if (action === "toggle-fav") {
           e.stopPropagation();
@@ -1677,6 +1962,7 @@
     applyStaticTranslations();
     updateCartBadge();
     bindEvents();
+    loadStoreCatalogFromApi();
 
     const hasOnboarded = localStorage.getItem(STORAGE_KEYS.ONBOARDED) === "1";
     if (!hasOnboarded) {

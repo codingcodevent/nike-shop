@@ -2217,3 +2217,152 @@ html[data-theme="dark"] .toast {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   10. PROMO CODE, STAFF SHORTCUT & ORDER HISTORY ADDITIONS
+   ========================================================================== */
+.promo-box {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.promo-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-color);
+  color: var(--text-color);
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.promo-apply-btn {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: var(--btn-color);
+  color: var(--btn-text-color);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.promo-applied-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success-color);
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.promo-remove-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.summary-discount {
+  color: var(--success-color);
+}
+
+.admin-entry-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #141414 0%, #2a2d37 100%);
+  color: #ffffff;
+  text-decoration: none;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+}
+
+.admin-entry-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+
+.admin-entry-sub {
+  font-size: 12px;
+  opacity: 0.78;
+  margin: 0;
+}
+
+.admin-entry-badge {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.orders-history-section {
+  margin-top: 14px;
+}
+
+.orders-history-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hint-color);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 8px 4px;
+}
+
+.order-mini-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--secondary-bg);
+  margin-bottom: 8px;
+}
+
+.order-mini-num {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.order-mini-meta {
+  font-size: 12px;
+  color: var(--hint-color);
+  margin-top: 2px;
+}
+
+.order-mini-right {
+  text-align: right;
+}
+
+.order-mini-status {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(17, 17, 17, 0.08);
+}
+
+html[data-theme="dark"] .order-mini-status {
+  background: rgba(255, 255, 255, 0.12);
+}

@@ -2,6 +2,7 @@
 
 from aiogram import Router
 
+from bot.handlers.admin import create_admin_router
 from bot.handlers.fallback import create_fallback_router
 from bot.handlers.registration import create_registration_router
 from bot.handlers.subscription import create_subscription_router
@@ -26,6 +27,7 @@ def build_root_router() -> Router:
     protected_router.include_router(create_webapp_router())
     protected_router.include_router(create_fallback_router())
 
+    root_router.include_router(create_admin_router())
     root_router.include_router(create_registration_router())
     root_router.include_router(create_subscription_router())
     root_router.include_router(protected_router)

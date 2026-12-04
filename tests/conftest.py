@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
+from pathlib import Path
+import time
 from typing import Any
+from urllib.parse import urlencode
 
+import httpx
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -30,8 +37,10 @@ from aiogram.types import (
     User as TgUser,
 )
 
+from api.main import create_app
 from bot.config import Settings
 from bot.db.engine import create_db_engine, create_session_factory, init_db
+from bot.db.seed import seed_initial_data
 from bot.main import create_dispatcher
 
 
@@ -96,8 +105,8 @@ class MockTelegramSession(BaseSession):
 
 
 @pytest.fixture
-def test_settings() -> Settings:
-    """Return isolated Settings using in-memory SQLite and test channel."""
+def test_settings(tmp_path: Path) -> Settings:
+    """Return isolated Settings using in-memory SQLite, temp uploads, and test channel."""
     return Settings(
         _env_file=None,
         BOT_TOKEN="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
@@ -109,6 +118,9 @@ def test_settings() -> Settings:
         CHANNEL_URL="https://t.me/atlete_news",
         ALLOW_MANUAL_PHONE=True,
         THROTTLE_RATE_SECONDS=0.0,
+        ADMIN_IDS=[6146333627],
+        MODERATOR_IDS=[5065091729],
+        UPLOAD_DIR=str(tmp_path / "uploads"),
     )
 
 
@@ -137,6 +149,66 @@ async def bot_and_dp(
     dp = create_dispatcher(settings=test_settings, session_factory=db_session_factory)
     yield bot, dp, mock_session
     await bot.session.close()
+
+
+@pytest.fixture
+async def api_client(
+    test_settings: Settings,
+    db_session_factory,
+) -> AsyncIterator[tuple[httpx.AsyncClient, MockTelegramSession]]:
+    """Build FastAPI test client wired to shared in-memory DB, seed data, and MockTelegramSession."""
+    mock_session = MockTelegramSession()
+    bot = Bot(
+        token=test_settings.BOT_TOKEN.get_secret_value(),
+        session=mock_session,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
+    async with db_session_factory() as session:
+        await seed_initial_data(session, test_settings)
+        await session.commit()
+
+    app = create_app(
+        settings=test_settings,
+        session_factory=db_session_factory,
+        bot=bot,
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="https://testserver") as client:
+        yield client, mock_session
+    await bot.session.close()
+
+
+def build_telegram_init_data(
+    *,
+    user_id: int,
+    bot_token: str,
+    first_name: str = "User",
+    last_name: str = "",
+    username: str = "tguser",
+    auth_date: int | None = None,
+) -> str:
+    """Create a cryptographically valid Telegram WebApp initData query string."""
+    ts = int(time.time()) if auth_date is None else auth_date
+    user_json = json.dumps(
+        {
+            "id": user_id,
+            "first_name": first_name,
+            "last_name": last_name,
+            "username": username,
+            "language_code": "uz",
+        },
+        separators=(",", ":"),
+    )
+    fields = {
+        "auth_date": str(ts),
+        "query_id": "AAEAAAE",
+        "user": user_json,
+    }
+    check_str = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+    secret = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
+    sig = hmac.new(secret, check_str.encode("utf-8"), hashlib.sha256).hexdigest()
+    fields["hash"] = sig
+    return urlencode(fields)
 
 
 def make_text_update(

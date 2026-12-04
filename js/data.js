@@ -362,7 +362,20 @@ window.STORE_DATA = {
       storeAddress: "Amir Temur Ave 45, Tashkent",
       storeHours: "Open daily: 09:00 – 20:00",
       done: "Done",
-      notePlaceholder: "Call 15 minutes before arrival..."
+      notePlaceholder: "Call 15 minutes before arrival...",
+      promoCode: "Promo Code",
+      promoPlaceholder: "Enter promo code (e.g. SALE10)",
+      applyPromo: "Apply",
+      removePromo: "Remove",
+      promoDiscount: "Promo Discount",
+      orderConfirmedTitle: "Order Confirmed!",
+      orderConfirmedSub: "Your order has been saved and sent to our store team.",
+      orderNumberLabel: "Order Number",
+      myOrders: "My Orders",
+      noOrdersYet: "No orders yet",
+      openAdminPanel: "Admin / Moderator Panel",
+      openAdminPanelSub: "Manage products, discounts, promo codes & stats",
+      submittingOrder: "Sending order..."
     },
     uz: {
       skip: "O'TKAZISH",
@@ -456,7 +469,20 @@ window.STORE_DATA = {
       storeAddress: "Toshkent, Amir Temur shoh ko'chasi 45",
       storeHours: "Har kuni ochiq: 09:00 – 20:00",
       done: "Tayyor",
-      notePlaceholder: "Yetib kelishdan 15 daqiqa oldin qo'ng'iroq qiling..."
+      notePlaceholder: "Yetib kelishdan 15 daqiqa oldin qo'ng'iroq qiling...",
+      promoCode: "Promo kod",
+      promoPlaceholder: "Promo kodni kiriting (masalan: SALE10)",
+      applyPromo: "Qo'llash",
+      removePromo: "Bekor qilish",
+      promoDiscount: "Promo chegirma",
+      orderConfirmedTitle: "Buyurtma qabul qilindi!",
+      orderConfirmedSub: "Buyurtmangiz bazaga saqlandi va do'kon jamoasiga yuborildi.",
+      orderNumberLabel: "Buyurtma raqami",
+      myOrders: "Mening buyurtmalarim",
+      noOrdersYet: "Hali buyurtmalar yo'q",
+      openAdminPanel: "Admin / Moderator Paneli",
+      openAdminPanelSub: "Mahsulotlar, skidkalar, promo kodlar va statistika",
+      submittingOrder: "Buyurtma yuborilmoqda..."
     }
   }
 };

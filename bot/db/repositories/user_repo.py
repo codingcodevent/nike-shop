@@ -74,3 +74,35 @@ class UserRepository:
             user.is_subscribed = is_subscribed
             await self._session.flush()
         return user
+
+    async def set_role(self, user: User, role: str) -> User:
+        """Update stored user role."""
+        if user.role != role:
+            user.role = role
+            await self._session.flush()
+        return user
+
+    async def list_users(
+        self,
+        *,
+        search: str | None = None,
+        limit: int = 200,
+    ) -> list[User]:
+        """List users ordered by registration/creation timestamp descending."""
+        stmt = select(User).order_by(User.created_at.desc()).limit(limit)
+        if search:
+            pattern = f"%{search.strip()}%"
+            stmt = (
+                select(User)
+                .where(
+                    User.first_name.ilike(pattern)
+                    | User.last_name.ilike(pattern)
+                    | User.username.ilike(pattern)
+                    | User.tg_first_name.ilike(pattern)
+                    | User.phone_number.ilike(pattern)
+                )
+                .order_by(User.created_at.desc())
+                .limit(limit)
+            )
+        result = await self._session.scalars(stmt)
+        return list(result.all())

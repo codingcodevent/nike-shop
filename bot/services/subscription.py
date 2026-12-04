@@ -92,12 +92,22 @@ class SubscriptionService:
         """Return ready-to-shop message and WebAppInfo inline keyboard."""
         safe_name = html.escape(user.first_name or user.full_name)
         safe_store = html.escape(settings.STORE_NAME)
+        is_staff = (
+            user.telegram_id in settings.ADMIN_IDS
+            or user.telegram_id in settings.MODERATOR_IDS
+            or user.role in ("admin", "moderator")
+        )
+        admin_url = settings.admin_webapp_url if is_staff else None
         text = (
             f"🎉 Xush kelibsiz, <b>{safe_name}</b>!\n\n"
             f"Ro'yxatdan o'tish va obuna tasdiqlandi. "
             f"<b>{safe_store}</b> online do'koniga kirish uchun quyidagi tugmani bosing:"
         )
-        return text, webapp_keyboard(settings.WEBAPP_URL, settings.STORE_NAME)
+        return text, webapp_keyboard(
+            settings.WEBAPP_URL,
+            settings.STORE_NAME,
+            admin_url=admin_url,
+        )
 
     @classmethod
     async def deliver_post_registration_step(

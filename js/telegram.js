@@ -210,6 +210,10 @@
     return { sentViaTelegram: false, previewMode: true, payload: jsonString };
   }
 
+  function getInitData() {
+    return tg && typeof tg.initData === "string" ? tg.initData : "";
+  }
+
   function close() {
     if (isTelegramEnv() && tg && typeof tg.close === "function") {
       try {
@@ -224,6 +228,7 @@
     raw: tg,
     init,
     isTelegramEnv,
+    getInitData,
     getUser,
     getTheme,
     setManualTheme,
